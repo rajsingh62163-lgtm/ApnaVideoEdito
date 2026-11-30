@@ -11,7 +11,8 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v4
 
       - name: Setup Java
         uses: actions/setup-java@v4
@@ -19,30 +20,31 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      -- name: Install Android SDK
-  run: |
-    yes | sdkmanager --licenses
-    sdkmanager "platforms;android-36" "build-tools;36.0.0"
-
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.11.1'
 
-      - name: Install Android 36
-        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+      - name: Install Android SDK
+        run: |
+          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | head -n 1)
+          yes | "$SDKMANAGER" --licenses
+          "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0"
 
       - name: Extract ZIP
         run: |
           ZIP_FILE=$(find . -maxdepth 1 -iname '*.zip' -print -quit)
+          test -n "$ZIP_FILE"
           mkdir project
           unzip -q "$ZIP_FILE" -d project
+          find project -name build.gradle -o -name build.gradle.kts
 
       - name: Update Android versions
         run: |
           cd project/ApnaVideoEditor
-          sed -i "s/8.7.3/8.10.1/g" build.gradle
-          sed -i "s/compileSdk 35/compileSdk 36/g" app/build.gradle
+          sed -i 's/8.7.3/8.10.1/g' build.gradle
+          sed -i 's/compileSdk 35/compileSdk 36/g' app/build.gradle
+          sed -i 's/compileSdkVersion 35/compileSdkVersion 36/g' app/build.gradle
 
       - name: Build APK
         run: |
@@ -54,4 +56,3 @@ jobs:
         with:
           name: ApnaVideoEditor-APK
           path: project/ApnaVideoEditor/app/build/outputs/apk/debug/app-debug.apk
-          
