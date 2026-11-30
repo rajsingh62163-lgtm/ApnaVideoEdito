@@ -37,14 +37,41 @@ jobs:
           test -n "$ZIP_FILE"
           mkdir project
           unzip -q "$ZIP_FILE" -d project
-          find project -name build.gradle -o -name build.gradle.kts
 
       - name: Update Android versions
         run: |
           cd project/ApnaVideoEditor
+
           sed -i 's/8.7.3/8.10.1/g' build.gradle
-          sed -i 's/compileSdk 35/compileSdk 36/g' app/build.gradle
-          sed -i 's/compileSdkVersion 35/compileSdkVersion 36/g' app/build.gradle
+
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          p = Path("app/build.gradle")
+          s = p.read_text()
+
+          s = re.sub(r'compileSdk\s+35', 'compileSdk 36', s)
+          s = re.sub(r'compileSdkVersion\s+35', 'compileSdkVersion 36', s)
+
+          s = re.sub(
+              r'JavaVersion\.VERSION_1_[0-9]',
+              'JavaVersion.VERSION_17', s)
+
+          s = re.sub(
+              r'(sourceCompatibility\s*=\s*)1\.[0-9]+',
+              r'\g<1>17', s)
+
+          s = re.sub(
+              r'(targetCompatibility\s*=\s*)1\.[0-9]+',
+              r'\g<1>17', s)
+
+          s = re.sub(
+              r'(jvmTarget\s*=\s*["\'])[^"\']+',
+              r'\g<1>17', s)
+
+          p.write_text(s)
+          PY
 
       - name: Build APK
         run: |
@@ -56,3 +83,4 @@ jobs:
         with:
           name: ApnaVideoEditor-APK
           path: project/ApnaVideoEditor/app/build/outputs/apk/debug/app-debug.apk
+
