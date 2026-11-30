@@ -24,12 +24,16 @@ jobs:
         with:
           gradle-version: '8.11.1'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install Android 36 packages
+      - name: Install Android SDK packages
         run: |
-          sdkmanager --install "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | head -n 1)"
+          if [ -z "$SDKMANAGER" ]; then
+            echo "Android sdkmanager was not found on this runner."
+            exit 1
+          fi
+          yes | "$SDKMANAGER" --licenses
+          "$SDKMANAGER" --install "platform-tools" "platforms;android-36" "build-tools;36.0.0"
 
       - name: Extract Android project
         run: |
@@ -48,19 +52,14 @@ jobs:
       - name: Fix Android and Kotlin build settings
         run: |
           cd project/ApnaVideoEditor
-
-          # Start.io SDK 5.5.x requires Android API 36; use a compatible Android Gradle Plugin.
           sed -i 's/8\.7\.3/8.9.1/g' build.gradle
           sed -i 's/compileSdk[[:space:]]\+35/compileSdk 36/g' app/build.gradle
           sed -i 's/compileSdkVersion[[:space:]]\+35/compileSdkVersion 36/g' app/build.gradle
-
-          # Keep Java and Kotlin bytecode targets aligned at Java 17.
           sed -i 's/JavaVersion\.VERSION_1_8/JavaVersion.VERSION_17/g' app/build.gradle
           sed -i 's/JavaVersion\.VERSION_8/JavaVersion.VERSION_17/g' app/build.gradle
           sed -i -E "s/jvmTarget[[:space:]]*=[[:space:]]*['\"]1?8['\"]/jvmTarget = '17'/g" app/build.gradle
           sed -i -E "s/sourceCompatibility[[:space:]]+JavaVersion\.VERSION_1_8/sourceCompatibility JavaVersion.VERSION_17/g" app/build.gradle
           sed -i -E "s/targetCompatibility[[:space:]]+JavaVersion\.VERSION_1_8/targetCompatibility JavaVersion.VERSION_17/g" app/build.gradle
-
           echo "----- Root Gradle file -----"
           cat build.gradle
           echo "----- App Gradle file -----"
